@@ -139,3 +139,32 @@ test('resetting restores the sample records', async () => {
   await repos.resetSampleData();
   assert.equal((await repos.leave.getRequests(NAVEEN)).filter((r) => r.status === 'pending').length, 3);
 });
+
+test('manager employee import is atomic and unavailable to employees', async () => {
+  const before = (await repos.employees.getAll(NAVEEN)).length;
+  const input = { name:'Example Person',email:'demo-import@example.com',department:'Operations',designation:'Analyst',joiningDate:'2020-01-01',employeeCode:'TEST-001',roleId:'employee' as const,active:true };
+  await assert.rejects(()=>repos.employees.createBatch('avz-malati',[input]));
+  await assert.rejects(()=>repos.employees.createBatch(NAVEEN,[input,{...input,employeeCode:'TEST-002'}]),/already exists/);
+  assert.equal((await repos.employees.getAll(NAVEEN)).length,before);
+  const [created]=await repos.employees.createBatch(NAVEEN,[input]);
+  assert.equal(created.setupComplete,false);
+  assert.equal((await repos.employees.getAll(NAVEEN)).length,before+1);
+  await assert.rejects(()=>repos.employees.update(NAVEEN,created.id,{roleId:'manager'}),/Role changes/);
+  await repos.resetSampleData();
+});
+
+test('historical records persist separately from the live ledger; manager only', async () => {
+  const {getHistoryArchive,importHistoryCsv}=await import('../modules/leave/admin/archiveService.ts');
+  const email=(await repos.employees.getSelf('avz-malati'))!.email;
+  const csv='email,month,openingBalance,credited,leaveTaken,closingBalance,notes\n'+email+',2021-01,10,1,2,9,Example\n'+email+',2022-02,9,1,0,10,Example';
+  const before=await repos.leave.getRequests(NAVEEN);
+  await assert.rejects(()=>importHistoryCsv('avz-malati','monthly',csv));
+  assert.equal(await importHistoryCsv(NAVEEN,'monthly',csv),2);
+  assert.equal((await getHistoryArchive(NAVEEN)).monthly.length,2);
+  await assert.rejects(()=>importHistoryCsv(NAVEEN,'monthly',csv),/already exists/);
+  assert.equal((await getHistoryArchive(NAVEEN)).monthly.length,2);
+  assert.deepEqual(await repos.leave.getRequests(NAVEEN),before);
+  await assert.rejects(()=>getHistoryArchive('avz-malati'));
+  await repos.resetSampleData();
+  assert.equal((await getHistoryArchive(NAVEEN)).monthly.length,0);
+});

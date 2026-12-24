@@ -57,6 +57,7 @@ export interface ScopedStorageKeys {
   payrollAdjustments: string;
   payrollReviews: string;
   attendanceFilledThrough: string;
+  historicalArchive: string;
 }
 
 export function getStorageKeys(): ScopedStorageKeys {
@@ -85,6 +86,7 @@ export function getStorageKeys(): ScopedStorageKeys {
     payrollAdjustments: `${prefix}payroll_adjustments`,
     payrollReviews: `${prefix}payroll_reviews`,
     attendanceFilledThrough: `${prefix}attendance_filled_through`,
+    historicalArchive: `${prefix}historical_archive`,
   };
 }
 

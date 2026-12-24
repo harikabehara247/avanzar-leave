@@ -53,6 +53,7 @@ export interface IEmployeeRepository {
   getById(actorId: string, id: string): Promise<Employee | null>;
   getSelf(actorId: string): Promise<Employee | null>;
   create(actorId: string, input: Omit<Employee, 'id' | 'createdAt' | 'updatedAt'>): Promise<Employee>;
+  createBatch(actorId: string, inputs: Array<Omit<Employee, 'id' | 'createdAt' | 'updatedAt'>>): Promise<Employee[]>;
   update(actorId: string, id: string, patch: Partial<Omit<Employee, 'id' | 'createdAt'>>): Promise<Employee>;
   updateOwnContact(actorId: string, patch: Pick<Employee, 'phone' | 'personalEmail' | 'address' | 'bloodGroup' | 'emergencyContact' | 'avatarUrl'>): Promise<Employee>;
   setActive(actorId: string, id: string, active: boolean): Promise<Employee>;

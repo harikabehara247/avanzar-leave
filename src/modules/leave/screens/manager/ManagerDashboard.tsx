@@ -241,6 +241,17 @@ export function ManagerDashboard() {
         }
       />
 
+      <Card className="space-y-2">
+        <SectionTitle>Administration</SectionTitle>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={()=>navigate('/manager/team')}><Users className="w-4 h-4"/> Manage employees</Button>
+          <Button variant="secondary" onClick={()=>navigate('/manager/policy')}><CalendarDays className="w-4 h-4"/> Holiday calendar</Button>
+          <Button variant="secondary" onClick={()=>navigate('/manager/history')}><ClipboardList className="w-4 h-4"/> Historical data & imports</Button>
+          <Button variant="secondary" onClick={()=>navigate('/manager/import')}><Wallet className="w-4 h-4"/> Import balances</Button>
+          <Button variant="secondary" onClick={()=>navigate('/manager/report')}><ClipboardCheck className="w-4 h-4"/> Export reports</Button>
+        </div>
+      </Card>
+
       {setupLeft > 0 ? (
         <button
           type="button"

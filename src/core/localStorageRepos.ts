@@ -1,3 +1,4 @@
+import { validateEmployeeInput } from '../modules/leave/admin/adminCsv.ts';
 import { getCurrentTimeIST, getNowISTIso, getTodayIST, toMonthKey } from './dateUtils.ts';
 import { isStartingPassword } from './password.ts';
 import {
@@ -253,39 +254,47 @@ export function createLocalStorageRepositories(): IRepositoryBundle {
         return getActorSync(actorId) ?? null;
       },
       async create(actorId, input) {
-        assertPermission(getRolesSync(), getActorSync(actorId), 'team.manage');
+        return (await this.createBatch(actorId, [input]))[0];
+      },
+      async createBatch(actorId, inputs) {
+        const actor = getActorSync(actorId);
+        assertPermission(getRolesSync(), actor, 'team.manage');
         const employees = getEmployeesSync();
-        const emailLower = input.email.trim().toLowerCase();
-        if (employees.some((e) => e.email.toLowerCase() === emailLower)) {
-          throw new Error('An employee with this email already exists.');
-        }
         const now = getNowISTIso();
-        const next: Employee = {
-          ...input,
-          id: createId('emp'),
-          email: emailLower,
-          name: input.name.trim(),
-          setupComplete: Boolean(input.joiningDate),
-          createdAt: now,
-          updatedAt: now,
-        };
-        employees.push(next);
-        writeStorage(KEYS.employees, employees);
-        return next;
+        const created: Employee[] = [];
+        for (const input of inputs) {
+          const errors = validateEmployeeInput(input, [...employees, ...created], getTodayIST());
+          if (errors.length) throw new Error(errors.join(' '));
+          if (input.roleId !== 'employee') throw new Error('New accounts must be employees.');
+          const next: Employee = {
+            ...input,
+            id: createId('emp'),
+            email: input.email.trim().toLowerCase(),
+            name: input.name.trim(),
+            department: input.department.trim(),
+            employeeCode: input.employeeCode.trim(),
+            setupComplete: false,
+            createdAt: now,
+            updatedAt: now,
+          };
+          created.push(next);
+        }
+        writeStorage(KEYS.employees, [...employees, ...created]);
+        return created;
       },
       async update(actorId, id, patch) {
         assertPermission(getRolesSync(), getActorSync(actorId), 'team.manage');
         const employees = getEmployeesSync();
         const idx = employees.findIndex((e) => e.id === id);
         if (idx === -1) throw new Error('Employee not found.');
-        if (patch.email) {
-          const emailLower = patch.email.trim().toLowerCase();
-          if (employees.some((e) => e.id !== id && e.email.toLowerCase() === emailLower)) {
-            throw new Error('Another employee already uses this email address.');
-          }
-          patch.email = emailLower;
-        }
+        if (patch.roleId && patch.roleId !== employees[idx].roleId) throw new Error('Role changes are not supported here.');
+        if (patch.active !== undefined && patch.active !== employees[idx].active) throw new Error('Use activate/deactivate to change access.');
         const updated: Employee = { ...employees[idx], ...patch, updatedAt: getNowISTIso() };
+        updated.name = updated.name.trim();
+        updated.email = updated.email.trim().toLowerCase();
+        updated.employeeCode = updated.employeeCode.trim();
+        const errors = validateEmployeeInput(updated, employees.filter(e => e.id !== id), getTodayIST());
+        if (errors.length) throw new Error(errors.join(' '));
         employees[idx] = updated;
         writeStorage(KEYS.employees, employees);
         return updated;
@@ -326,7 +335,7 @@ export function createLocalStorageRepositories(): IRepositoryBundle {
 
         for (const row of rows) {
           const idx = employees.findIndex((e) => e.id === row.employeeId);
-          if (idx === -1) continue;
+          if (idx === -1 || (employees[idx].setupComplete !== false && employees[idx].joiningDate)) continue;
           const jd = row.joiningDate.trim();
           if (!jd) continue;
           if (!Number.isFinite(row.balance) || row.balance < 0) continue;

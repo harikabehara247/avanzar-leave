@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, Search, UserCheck, UserX } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, Plus, Search, Upload, UserCheck, UserX } from 'lucide-react';
 import { useApp } from '../../../../app/AppContext.tsx';
-import { formatDaysCount, formatShortDate, getNowISTIso } from '../../../../core/dateUtils.ts';
+import { formatDaysCount, formatShortDate, getNowISTIso, getTodayIST } from '../../../../core/dateUtils.ts';
 import { repos } from '../../../../core/localStorageRepos.ts';
 import { createId } from '../../../../core/storage.ts';
+import { downloadTextFile, toCsv } from '../../../../core/csvUtils.ts';
+import { EMPLOYEE_HEADERS, nextEmployeeCode, validateEmployeeInput } from '../../admin/adminCsv.ts';
+import { ManagerEmployeeImport } from './ManagerEmployeeImport.tsx';
 import type { Employee } from '../../../../core/types.ts';
 import {
   AlertBox,
@@ -34,6 +37,7 @@ export function ManagerTeam() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState({
     name: '',
@@ -85,7 +89,7 @@ export function ManagerTeam() {
       department: 'Tech',
       designation: '',
       joiningDate: '',
-      employeeCode: `AVZ-${String(employees.length + 1).padStart(3, '0')}`,
+      employeeCode: nextEmployeeCode(employees.map(e=>e.employeeCode)),
     });
     setFormOpen(true);
   };
@@ -107,10 +111,8 @@ export function ManagerTeam() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!form.name.trim() || !form.email.trim()) {
-      setFormError('Name and email are required.');
-      return;
-    }
+    const errors = validateEmployeeInput(form, employees.filter(e=>e.id!==editing?.id), getTodayIST());
+    if (errors.length) {setFormError(errors.join(' '));return;}
     setSaving(true);
     try {
       const now = getNowISTIso();
@@ -204,13 +206,15 @@ export function ManagerTeam() {
         title="Team"
         subtitle="Joining dates, balances and access. Past records are never deleted."
         action={
-          <Button onClick={openAdd}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Add member
-          </Button>
+          <>
+            <Button variant="secondary" disabled={loading} onClick={()=>setImportOpen(true)}><Upload className="w-4 h-4"/> Import employees</Button>
+            <Button variant="secondary" disabled={loading} onClick={()=>downloadTextFile('employees.csv',toCsv(EMPLOYEE_HEADERS,employees.map(e=>EMPLOYEE_HEADERS.map(k=>e[k as keyof typeof e] as string))))}><Download className="w-4 h-4"/> Export employees</Button>
+            <Button onClick={openAdd} disabled={loading}><Plus className="w-4 h-4" aria-hidden="true" /> Add employee</Button>
+          </>
         }
       />
 
+      <ManagerEmployeeImport employees={employees} open={importOpen} onClose={()=>setImportOpen(false)} />
       <ManagerTeamSetupCard employees={employees} onSaved={bumpData} />
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -407,14 +411,14 @@ export function ManagerTeam() {
         <form id="emp-form" onSubmit={handleSave} className="space-y-4">
           {formError ? <AlertBox tone="error">{formError}</AlertBox> : null}
           <Field label="Full name" htmlFor="emp-name" required>
-            <Input id="emp-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Input id="emp-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
           <Field label="Work email" htmlFor="emp-email" required>
-            <Input id="emp-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <Input id="emp-email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Department" htmlFor="emp-dept" required>
-              <Input id="emp-dept" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
+              <Input id="emp-dept" required value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             </Field>
             <Field label="Employee code" htmlFor="emp-code">
               <Input id="emp-code" value={form.employeeCode} onChange={(e) => setForm({ ...form, employeeCode: e.target.value })} />

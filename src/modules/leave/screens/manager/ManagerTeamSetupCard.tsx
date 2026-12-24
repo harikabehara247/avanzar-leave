@@ -46,8 +46,8 @@ export function ManagerTeamSetupCard({
     const toSave: Array<{ employeeId: string; joiningDate: string; balance: number }> = [];
     for (const emp of employees) {
       const d = drafts[emp.id];
-      if (!d) continue;
-      if (!d.joiningDate && !d.balance) continue;
+      if (!d || (emp.setupComplete !== false && emp.joiningDate)) continue;
+      if (!d.balance.trim()) continue;
       if (!d.joiningDate) {
         setError(`Enter a joining date for ${emp.name}.`);
         return;
@@ -141,6 +141,7 @@ export function ManagerTeamSetupCard({
                   <td className="px-4 py-2.5">
                     <Input
                       type="date"
+                      disabled={done}
                       value={d.joiningDate}
                       aria-label={`Joining date for ${emp.name}`}
                       onChange={(e) =>
@@ -155,9 +156,10 @@ export function ManagerTeamSetupCard({
                   <td className="px-4 py-2.5">
                     <Input
                       type="number"
+                      disabled={done}
                       min={0}
                       step={0.5}
-                      placeholder={done ? 'Update' : 'e.g. 6'}
+                      placeholder={done ? 'Already set' : 'e.g. 6'}
                       value={d.balance}
                       aria-label={`Leave balance for ${emp.name}`}
                       onChange={(e) =>

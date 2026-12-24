@@ -5,6 +5,7 @@ import { EmployeeMonthlyLog } from '../screens/employee/EmployeeMonthlyLog.tsx';
 import { EmployeeMyLeave } from '../screens/employee/EmployeeMyLeave.tsx';
 import { EmployeePolicy } from '../screens/employee/EmployeePolicy.tsx';
 import { EmployeeProfile } from '../screens/employee/EmployeeProfile.tsx';
+import { ManagerHistoryArchive } from '../screens/manager/ManagerHistoryArchive.tsx';
 import { ManagerActivityLog } from '../screens/manager/ManagerActivityLog.tsx';
 import { ManagerDashboard } from '../screens/manager/ManagerDashboard.tsx';
 import { ManagerEmployeeDetail } from '../screens/manager/ManagerEmployeeDetail.tsx';
@@ -102,6 +103,7 @@ export const leaveModule: AppModuleDefinition = {
       bottomNavOrder: 5,
     },
 
+    {id:'mgr-history',label:'Historical data',path:'/manager/history',area:'manager',iconName:'history',requiredPermissions:['team.manage']},
     // Manager menu (5 bottom nav items on phone)
     {
       id: 'mgr-dashboard',
@@ -198,6 +200,7 @@ export const leaveModule: AppModuleDefinition = {
     },
   ],
   routes: [
+    {pattern:'/manager/history',area:'manager',requiredPermissions:['team.manage'],title:'Historical data',component:ManagerHistoryArchive},
     {
       pattern: '/employee/home',
       area: 'employee',

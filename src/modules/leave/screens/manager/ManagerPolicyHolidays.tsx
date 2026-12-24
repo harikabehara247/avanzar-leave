@@ -1,16 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Lock, Upload } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../../../app/AppContext.tsx';
-import { parseCsvRows } from '../../../../core/csvUtils.ts';
 import {
-  formatDayMonthWeekday,
   formatMonthLabel,
   getTodayIST,
-  isValidDateStr,
   toMonthKey,
 } from '../../../../core/dateUtils.ts';
 import { repos } from '../../../../core/localStorageRepos.ts';
-import { createId } from '../../../../core/storage.ts';
 import {
   AlertBox,
   Button,
@@ -24,50 +19,17 @@ import {
 } from '../../../../ui/components.tsx';
 import { useToast } from '../../../../ui/ToastProvider.tsx';
 import {
-  saveHolidayYearPreservingPast,
   savePolicyFromCurrentMonth,
 } from '../../data/leaveService.ts';
 import { getEffectivePolicy } from '../../rules/balanceEngine.ts';
-import type { HolidayItem, HolidayListYear, LeavePolicyVersion, LeaveTypeConfig } from '../../types.ts';
-
-function parseHolidayLines(text: string, kind: 'mandatory' | 'optional', year: number): {
-  items: HolidayItem[];
-  errors: string[];
-} {
-  if (!text.trim()) return { items: [], errors: [] };
-  const rows = parseCsvRows(text);
-  const items: HolidayItem[] = [];
-  const errors: string[] = [];
-
-  rows.forEach((cols, i) => {
-    const lineNo = i + 1;
-    const date = (cols[0] ?? '').trim();
-    const name = cols.slice(1).join(',').trim();
-    if (date.toLowerCase() === 'date') return; // skip header
-    if (!isValidDateStr(date)) {
-      errors.push(`Line ${lineNo}: "${date}" is not a valid YYYY-MM-DD date.`);
-      return;
-    }
-    if (!date.startsWith(`${year}-`)) {
-      errors.push(`Line ${lineNo}: ${date} does not match selected year ${year}.`);
-      return;
-    }
-    if (!name) {
-      errors.push(`Line ${lineNo}: Missing holiday name.`);
-      return;
-    }
-    items.push({ id: createId('hol'), date, name, kind });
-  });
-
-  return { items, errors };
-}
+import { ManagerHolidayCalendar } from './ManagerHolidayCalendar.tsx';
+import type { HolidayListYear, LeavePolicyVersion, LeaveTypeConfig } from '../../types.ts';
 
 export function ManagerPolicyHolidays() {
   const { user, portalSettings, leaveTypeConfigs, refreshSettings, dataVersion, bumpData } = useApp();
   const { showToast } = useToast();
   const today = getTodayIST();
   const currentMonth = toMonthKey(today);
-  const currentMonthStart = `${currentMonth}-01`;
   const currentYear = Number(today.slice(0, 4));
 
   const [loading, setLoading] = useState(true);
@@ -81,12 +43,6 @@ export function ManagerPolicyHolidays() {
   const [optionalHolidayLimit, setOptionalHolidayLimit] = useState('2');
   const [policyError, setPolicyError] = useState('');
   const [savingPolicy, setSavingPolicy] = useState(false);
-
-  const [selectedYear, setSelectedYear] = useState(currentYear + 1);
-  const [mandatoryText, setMandatoryText] = useState('');
-  const [optionalText, setOptionalText] = useState('');
-  const [showPreview, setShowPreview] = useState(false);
-  const [savingHolidays, setSavingHolidays] = useState(false);
 
   const [welcomeDraft, setWelcomeDraft] = useState(portalSettings.employeeWelcomeMessage ?? '');
   const [savingWelcome, setSavingWelcome] = useState(false);
@@ -103,7 +59,6 @@ export function ManagerPolicyHolidays() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     Promise.all([repos.leave.getPolicyVersions(), repos.leave.getHolidayLists()]).then(
       ([pols, hols]) => {
         if (!active) return;
@@ -124,20 +79,6 @@ export function ManagerPolicyHolidays() {
   }, [dataVersion, currentMonth]);
 
   const missingNextYear = !holidayLists.some((l) => l.year === currentYear + 1 && l.holidays.length > 0);
-  const existingYearList = holidayLists.find((l) => l.year === selectedYear);
-
-  const parsedPreview = useMemo(() => {
-    const m = parseHolidayLines(mandatoryText, 'mandatory', selectedYear);
-    const o = parseHolidayLines(optionalText, 'optional', selectedYear);
-    const lockedCount = (existingYearList?.holidays ?? []).filter((h) => h.date < currentMonthStart).length;
-    return {
-      mandatory: m.items,
-      optional: o.items,
-      errors: [...m.errors, ...o.errors],
-      lockedCount,
-    };
-  }, [mandatoryText, optionalText, selectedYear, existingYearList, currentMonthStart]);
-
   const handleSavePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
     setPolicyError('');
@@ -157,40 +98,6 @@ export function ManagerPolicyHolidays() {
       setPolicyError(err instanceof Error ? err.message : 'Unable to save policy.');
     } finally {
       setSavingPolicy(false);
-    }
-  };
-
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>, target: 'mandatory' | 'optional') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = String(reader.result ?? '');
-      if (target === 'mandatory') setMandatoryText(content);
-      else setOptionalText(content);
-      setShowPreview(true);
-    };
-    reader.readAsText(file);
-  };
-
-  const handleSaveHolidays = async () => {
-    if (parsedPreview.errors.length > 0) return;
-    setSavingHolidays(true);
-    try {
-      await saveHolidayYearPreservingPast({
-        actor: user,
-        year: selectedYear,
-        holidays: [...parsedPreview.mandatory, ...parsedPreview.optional],
-      });
-      bumpData();
-      setShowPreview(false);
-      setMandatoryText('');
-      setOptionalText('');
-      showToast(`${selectedYear} holiday list saved. Holidays before ${formatMonthLabel(currentMonth)} stayed read-only.`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save holiday list.', 'error');
-    } finally {
-      setSavingHolidays(false);
     }
   };
 
@@ -240,9 +147,11 @@ export function ManagerPolicyHolidays() {
 
       {missingNextYear ? (
         <AlertBox tone="warning" title={`${currentYear + 1} holiday list is missing`}>
-          Upload or paste the {currentYear + 1} mandatory and optional holiday lists below. Until then, leave requests in {currentYear + 1} warn employees that working-day counts may change.
+          Select {currentYear + 1} and add or import the mandatory and optional holiday lists below. Until then, leave requests in {currentYear + 1} warn employees that working-day counts may change.
         </AlertBox>
       ) : null}
+
+      <ManagerHolidayCalendar lists={holidayLists} />
 
       {/* Policy Settings */}
       <Card>
@@ -423,160 +332,6 @@ export function ManagerPolicyHolidays() {
         </div>
       </Card>
 
-      {/* Yearly Holiday Upload / Paste */}
-      <Card className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <SectionTitle>Upload or paste yearly holidays</SectionTitle>
-          <div className="w-32">
-            <Input
-              type="number"
-              aria-label="Holiday year"
-              min="2026"
-              max="2035"
-              value={selectedYear}
-              onChange={(e) => {
-                setSelectedYear(Number(e.target.value) || currentYear);
-                setShowPreview(false);
-              }}
-            />
-          </div>
-        </div>
-
-        <p className="text-xs text-[#5A5568]">
-          Format: one holiday per line as <code className="font-mono text-[#171520]">YYYY-MM-DD,Holiday Name</code>. Holidays dated before {formatMonthLabel(currentMonth)} are locked read-only and never overwritten.
-        </p>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="hol-mandatory" className="text-sm font-medium text-[#171520]">
-                Mandatory holidays ({selectedYear})
-              </label>
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6D1ECC] hover:underline cursor-pointer">
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                Upload CSV
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleFile(e, 'mandatory')} />
-              </label>
-            </div>
-            <Textarea
-              id="hol-mandatory"
-              rows={5}
-              className="font-mono text-xs"
-              value={mandatoryText}
-              onChange={(e) => setMandatoryText(e.target.value)}
-              placeholder={`${selectedYear}-01-01,New Year\n${selectedYear}-01-26,Republic Day`}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="hol-optional" className="text-sm font-medium text-[#171520]">
-                Optional holidays ({selectedYear})
-              </label>
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6D1ECC] hover:underline cursor-pointer">
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                Upload CSV
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleFile(e, 'optional')} />
-              </label>
-            </div>
-            <Textarea
-              id="hol-optional"
-              rows={5}
-              className="font-mono text-xs"
-              value={optionalText}
-              onChange={(e) => setOptionalText(e.target.value)}
-              placeholder={`${selectedYear}-01-14,Pongal / Makar Sankranti`}
-            />
-          </div>
-        </div>
-
-        <Button
-          variant="secondary"
-          disabled={!mandatoryText.trim() && !optionalText.trim()}
-          onClick={() => setShowPreview(true)}
-        >
-          Preview holiday list
-        </Button>
-
-        {showPreview ? (
-          <div className="border-t border-[#E5E3EC] pt-5 space-y-4">
-            {parsedPreview.errors.length > 0 ? (
-              <AlertBox tone="error" title="Fix these lines before saving">
-                <ul className="space-y-1 text-xs">
-                  {parsedPreview.errors.map((err) => (
-                    <li key={err}>{err}</li>
-                  ))}
-                </ul>
-              </AlertBox>
-            ) : (
-              <AlertBox tone="success" title="Preview ready">
-                {parsedPreview.mandatory.length} mandatory and {parsedPreview.optional.length} optional holidays parsed for {selectedYear}.
-                {parsedPreview.lockedCount > 0 ? ` ${parsedPreview.lockedCount} past-month holidays will be preserved read-only.` : ''}
-              </AlertBox>
-            )}
-            <Button
-              loading={savingHolidays}
-              disabled={parsedPreview.errors.length > 0}
-              onClick={handleSaveHolidays}
-            >
-              Save {selectedYear} holiday list
-            </Button>
-          </div>
-        ) : null}
-      </Card>
-
-      {/* Existing Published Lists */}
-      {holidayLists.map((list) => (
-        <div key={list.year} className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <SectionTitle>{list.year} mandatory holidays</SectionTitle>
-            <ul className="divide-y divide-[#F0EEF5] text-sm">
-              {list.holidays
-                .filter((h) => h.kind === 'mandatory')
-                .map((h) => {
-                  const locked = h.date < currentMonthStart;
-                  return (
-                    <li key={h.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <span className="font-medium text-[#171520] flex items-center gap-1.5">
-                        {h.name}
-                        {locked ? (
-                          <Lock className="w-3.5 h-3.5 text-[#847E96]" aria-label="Read-only past holiday" />
-                        ) : null}
-                      </span>
-                      <span className="text-[#1D4ED8] tabular-nums whitespace-nowrap">
-                        {formatDayMonthWeekday(h.date)}
-                      </span>
-                    </li>
-                  );
-                })}
-            </ul>
-          </Card>
-
-          <Card>
-            <SectionTitle>{list.year} optional holidays</SectionTitle>
-            <ul className="divide-y divide-[#F0EEF5] text-sm">
-              {list.holidays
-                .filter((h) => h.kind === 'optional')
-                .map((h) => {
-                  const locked = h.date < currentMonthStart;
-                  return (
-                    <li key={h.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <span className="font-medium text-[#171520] flex items-center gap-1.5">
-                        {h.name}
-                        {locked ? (
-                          <Lock className="w-3.5 h-3.5 text-[#847E96]" aria-label="Read-only past holiday" />
-                        ) : null}
-                      </span>
-                      <span className="text-[#5A5568] tabular-nums whitespace-nowrap">
-                        {formatDayMonthWeekday(h.date)}
-                      </span>
-                    </li>
-                  );
-                })}
-            </ul>
-          </Card>
-        </div>
-      ))}
     </div>
   );
 }
