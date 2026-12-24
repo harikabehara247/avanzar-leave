@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-brand-primary: #6D1ECC;
+  --color-brand-deep: #3C1B8A;
+  --color-brand-bright: #9814E9;
+  --color-brand-soft: #EDE9FE;
+  --color-surface: #FFFFFF;
+  --color-canvas: #F6F5FA;
+  --color-border-hairline: #E8E5F0;
+  --color-ink: #1B1530;
+  --color-ink-muted: #5F5875;
+
+  /* Semantic palette (background / text) */
+  --color-present-bg: #DCFCE7;
+  --color-present-ink: #166534;
+  --color-absent-bg: #FEE2E2;
+  --color-absent-ink: #991B1B;
+  --color-late-bg: #FEF3C7;
+  --color-late-ink: #92400E;
+  --color-half-bg: #CCFBF1;
+  --color-half-ink: #115E59;
+  --color-leave-bg: #EDE9FE;
+  --color-leave-ink: #5B21B6;
+  --color-holiday-bg: #DBEAFE;
+  --color-holiday-ink: #1E40AF;
+  --color-dayoff-bg: #F1F5F9;
+  --color-dayoff-ink: #475569;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #F6F5FA;
+    color: #1B1530;
+    font-size: 14px;
+  }
+
+  :focus-visible {
+    outline: 2px solid #6D1ECC;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Gradient allowed ONLY on login panel and greeting banner */
+.brand-gradient {
+  background: linear-gradient(135deg, #3C1B8A 0%, #6D1ECC 55%, #9814E9 100%);
+}
+
+.portal-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E8E5F0;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(27, 21, 48, 0.04), 0 1px 2px rgba(27, 21, 48, 0.02);
+}
+
+.portal-transition {
+  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Subtle custom scrollbars for tables and sticky panels */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: #D4CFE2;
+  border-radius: 999px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Petals on the sign-in panel */
+.petal {
+  transform-origin: 260px 244px;
+  animation: petal 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.petal-2 { animation-delay: 90ms; }
+.petal-3 { animation-delay: 180ms; }
+@keyframes petal {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
